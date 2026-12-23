@@ -280,8 +280,17 @@ export function turnOf(
 export function useNow(intervalMs = 30_000, serverNow?: number | null) {
   // A ref, not state: the offset must not cost a render, and re-capturing it on
   // every tick would make the countdown jitter with the network.
-  const skew = useRef(0);
-  if (serverNow != null) skew.current = serverNow - Date.now();
+  const sample = useRef<{ serverNow: number | null; skew: number }>({
+    serverNow: null,
+    skew: 0,
+  });
+  const received = serverNow ?? null;
+  if (sample.current.serverNow !== received) {
+    sample.current = {
+      serverNow: received,
+      skew: received === null ? 0 : received - Date.now(),
+    };
+  }
   const local = useClock();
   useEffect(() => {
     const timer = setInterval(tickClock, intervalMs);
@@ -293,5 +302,5 @@ export function useNow(intervalMs = 30_000, serverNow?: number | null) {
       document.removeEventListener("visibilitychange", tickClock);
     };
   }, [intervalMs]);
-  return local + skew.current;
+  return local + sample.current.skew;
 }
